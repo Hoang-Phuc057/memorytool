@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Memory Tool</title>
+<style>
+*{box-sizing:border-box;font-family:Arial,sans-serif}
+body{background:#1f1f1f;color:#fff;padding:15px;margin:0}
+.top{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:15px}
+input,button{padding:8px;border-radius:8px;border:none}
+input{width:70px}
+button{font-weight:bold}
+#iconsBar{display:flex;flex-wrap:wrap;gap:10px;background:#2a2a2a;padding:10px;border-radius:10px;margin-bottom:15px}
+.icon{width:50px;height:50px;object-fit:contain;cursor:pointer}
+.icon.selected{outline:3px solid yellow}
+#board{display:grid;gap:8px;justify-content:center}
+.cell{width:60px;height:60px;background:#2f2f2f;border:2px solid #444;border-radius:10px;display:flex;align-items:center;justify-content:center}
+.cell img{width:90%;height:90%;object-fit:contain}
+.selected-delete{outline:3px solid red}
+#msg{margin:10px 0;height:20px;color:#ffd54f}
+</style>
+</head>
+<body>
+<div class="top">
+<input id="rows" type="number" value="4" min="1">
+<input id="cols" type="number" value="4" min="1">
+<button id="createBtn">Tạo mới</button>
+<button id="undoBtn">Quay lại</button>
+<button id="resetBtn">Xóa hết</button>
+</div>
+
+<div id="iconsBar"></div>
+<div id="msg"></div>
+<div id="board"></div>
+
+<script>
+const icons=[
+"icons/1.jpg","icons/2.jpg","icons/3.jpg","icons/4.jpg",
+"icons/5.jpg","icons/6.jpg","icons/7.jpg","icons/8.jpg","icons/9.jpg"
+];
+
+let selectedIcon=null;
+let historyStack=[];
+let firstDeleteCell=null;
+
+const board=document.getElementById("board");
+const iconsBar=document.getElementById("iconsBar");
+const msg=document.getElementById("msg");
+
+function showMsg(t){
+ msg.textContent=t;
+ setTimeout(()=>{if(msg.textContent===t) msg.textContent=""},1500);
+}
+
+function saveData(){
+ localStorage.setItem("boardHTML",board.innerHTML);
+ localStorage.setItem("rows",document.getElementById("rows").value);
+ localStorage.setItem("cols",document.getElementById("cols").value);
+}
+
+function pushHistory(){
+ historyStack.push(board.innerHTML);
+ if(historyStack.length>50) historyStack.shift();
+}
+
+function loadIcons(){
+ iconsBar.innerHTML="";
+ icons.forEach(src=>{
+   const img=document.createElement("img");
+   img.src=src;
+   img.className="icon";
+   img.onclick=()=>{
+      document.querySelectorAll(".icon").forEach(i=>i.classList.remove("selected"));
+      img.classList.add("selected");
+      selectedIcon=src;
+      clearDeleteSelection();
+   };
+   iconsBar.appendChild(img);
+ });
+}
+
+function clearDeleteSelection(){
+ if(firstDeleteCell){
+   firstDeleteCell.classList.remove("selected-delete");
+   firstDeleteCell=null;
+ }
+}
+
+function attachCellEvents(cell){
+ cell.onclick=()=>{
+   const currentImg=cell.querySelector("img");
+
+   if(selectedIcon){
+      pushHistory();
+      cell.innerHTML=`<img src="${selectedIcon}">`;
+
+      selectedIcon = null;
+      document.querySelectorAll(".icon")
+      .forEach(i => i.classList.remove("selected"));
+
+      saveData();
+      return;
+   }
+
+   if(!currentImg) return;
+
+   if(!firstDeleteCell){
+      firstDeleteCell=cell;
+      cell.classList.add("selected-delete");
+      return;
+   }
+
+   if(firstDeleteCell===cell){
+      clearDeleteSelection();
+      return;
+   }
+
+   const img1=firstDeleteCell.querySelector("img")?.src;
+   const img2=currentImg.src;
+
+   if(img1===img2){
+      pushHistory();
+      firstDeleteCell.style.visibility="hidden";
+      cell.style.visibility="hidden";
+      clearDeleteSelection();
+      saveData();
+}else{
+      showMsg("Không trùng icon");
+   }
+ };
+}
+
+function createBoard(){
+ const r=parseInt(document.getElementById("rows").value);
+ const c=parseInt(document.getElementById("cols").value);
+ board.innerHTML="";
+ board.style.gridTemplateColumns=`repeat(${c},60px)`;
+
+ for(let i=0;i<r*c;i++){
+   const cell=document.createElement("div");
+   cell.className="cell";
+   attachCellEvents(cell);
+   board.appendChild(cell);
+ }
+ saveData();
+}
+
+document.getElementById("createBtn").onclick=()=>{
+ historyStack=[];
+ createBoard();
+};
+
+document.getElementById("undoBtn").onclick=()=>{
+ if(!historyStack.length) return;
+ board.innerHTML=historyStack.pop();
+ board.querySelectorAll(".cell").forEach(attachCellEvents);
+ clearDeleteSelection();
+ saveData();
+};
+
+document.getElementById("resetBtn").onclick=()=>{
+ pushHistory();
+ board.querySelectorAll(".cell").forEach(c=>c.innerHTML="");
+ clearDeleteSelection();
+ saveData();
+};
+
+window.onload=()=>{
+ loadIcons();
+ const saved=localStorage.getItem("boardHTML");
+ if(saved){
+   document.getElementById("rows").value=localStorage.getItem("rows")||4;
+   document.getElementById("cols").value=localStorage.getItem("cols")||4;
+   board.innerHTML=saved;
+   board.style.gridTemplateColumns=`repeat(${document.getElementById("cols").value},60px)`;
+   board.querySelectorAll(".cell").forEach(attachCellEvents);
+ }else{
+   createBoard();
+ }
+};
+</script>
+</body>
+</html>
